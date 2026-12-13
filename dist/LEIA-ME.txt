@@ -1,0 +1,52 @@
+PUNKIM EXTERNAL v2.0 — Among Us
+Build 26576233 / IL2CPP v31
+
+COMO ABRIR
+1) Extraia esta pasta.
+2) Abra o Among Us (o painel também pode ser aberto antes; ele reconecta).
+3) Dois cliques em "Abrir painel.cmd". O console fecha sozinho e o painel abre.
+4) O .exe direto pode ser bloqueado pelo Smart App Control por não ter assinatura
+   digital. O .cmd carrega o mesmo binário via PowerShell, sem instalar nada e sem
+   desligar a proteção do Windows.
+5) Abrir duas vezes continua deixando só um painel; a segunda vez traz a janela
+   existente para frente.
+
+ATALHOS
+Insert  mostra / oculta o painel
+F8      envia o webhook agora
+F9      alterna "sempre no topo"
+X       oculta o painel (volta com Insert)
+Sair    fecha o programa de verdade
+
+O QUE TEM
+- Jogadores: nome, ID, cor, função, time, morto/ejetado/desconectado.
+- Busca por nome/ID/cor/função, filtros (só impostores, mortos, desconectados,
+  função desconhecida) e ordenação.
+- Eventos: entrou, saiu, morreu, foi ejetado, desconectou, reunião, fim de partida,
+  função revelada e impostor revelado. Copiar/limpar histórico.
+- Webhook do Discord: testar, enviar agora, envio automático por intervalo,
+  envio ao mudar de fase, incluir eventos, incluir mortos, só em partida.
+- Ajustes: sempre no topo, modo streamer (mascara nomes), alertas de reunião e de
+  morte de impostor, opacidade, reconectar, exportar CSV, copiar lista,
+  copiar diagnóstico e abrir a pasta de configuração.
+
+WEBHOOK
+Cole a URL do webhook do Discord no campo e clique em "Testar".
+Depois use "Enviar agora" (ou F8) ou ative o envio automático.
+A URL fica salva somente neste PC, em:
+%APPDATA%\PunkimExternal\config.json
+
+LIMITE IMPORTANTE (somente leitura)
+Este painel usa OpenProcess + ReadProcessMemory. Ele apenas LÊ a memória do
+Among Us. Nível, inventário, moedas e banimentos ficam no servidor e NÃO podem
+ser alterados por um cliente externo de leitura. Fazer isso exigiria injeção
+interna ou um cliente de rede modificado — fora do escopo deste programa.
+
+O jogo precisa estar aberto para a leitura funcionar. Sem o jogo, o painel
+mostra "Among Us não está aberto".
+
+Código-fonte e releases:
+https://github.com/nohalofyt/punkim-external-among-us
+
+SHA-256 do exe:
+FC4707F98C46BB1F0192CFB9FB4B627FC6A004C0D6AD7ED2CD96A50998D03977
