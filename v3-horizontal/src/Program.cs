@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -31,9 +32,11 @@ namespace Punkim
                 };
 
                 Assembly original = LoadOriginalAssembly();
+                CloseOtherInstances();
                 Type panelType = original.GetType("Punkim.MainForm", true);
                 Form panel = (Form)Activator.CreateInstance(panelType);
                 panel.ClientSize = new Size(980, 620);
+                panel.Opacity = 0.0;
                 ApplyBackground(panel);
                 LayoutHorizontal(panel);
 
@@ -110,6 +113,7 @@ namespace Punkim
                 {
                     LayoutHorizontal(panel);
                     panel.Refresh();
+                    panel.Opacity = 1.0;
                     if (!started)
                     {
                         started = true;
@@ -152,9 +156,57 @@ namespace Punkim
             }
         }
 
-        private static Assembly LoadOriginalAssembly()
+        private static void CloseOtherInstances()
         {
-            using (Stream stream = Assembly.GetExecutingAssembly()
+            int currentId = Process.GetCurrentProcess().Id;
+            HashSet<int> handled = new HashSet<int>();
+            string[] names = new string[] { "PunkimExternal", "punkim external among us" };
+
+            for (int i = 0; i < names.Length; i++)
+            {
+                Process[] processes;
+                try
+                {
+                    processes = Process.GetProcessesByName(names[i]);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < processes.Length; j++)
+                {
+                    Process process = processes[j];
+                    try
+                    {
+                        if (process.Id == currentId || handled.Contains(process.Id))
+                            continue;
+                        handled.Add(process.Id);
+
+                        if (process.MainWindowHandle != IntPtr.Zero)
+                        {
+                            process.CloseMainWindow();
+                            if (!process.WaitForExit(800))
+                                process.Kill();
+                        }
+                        else
+                        {
+                            process.Kill();
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        process.Dispose();
+                    }
+                }
+            }
+        }
+
+        private static Assembly LoadOriginalAssembly()
+        {            using (Stream stream = Assembly.GetExecutingAssembly()
                 .GetManifestResourceStream("OrigPunkim.exe"))
             {
                 if (stream == null)
@@ -386,6 +438,8 @@ namespace Punkim
         private static void UpdateOverlay(Form panel, OverlayForm overlay,
             GameReader reader, object namesChip, TrackList trackList)
         {
+            LayoutHorizontal(panel);
+
             Snapshot snapshot = reader.Latest;
             if (snapshot != null)
             {
