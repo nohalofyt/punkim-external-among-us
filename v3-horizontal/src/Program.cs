@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -33,39 +34,98 @@ namespace Punkim
                 Type panelType = original.GetType("Punkim.MainForm", true);
                 Form panel = (Form)Activator.CreateInstance(panelType);
                 panel.ClientSize = new Size(980, 620);
+                ApplyBackground(panel);
 
                 OverlayForm overlay = new OverlayForm();
-                RadarForm radar = new RadarForm();
                 GameReader reader = new GameReader();
+                TrackList trackList = new TrackList();
 
                 object namesChip = null;
                 object lightChip = null;
+                object tabFunctions = null;
+                object tabTracker = null;
                 bool started = false;
-                bool backgroundApplied = false;
 
                 panel.Shown += delegate
                 {
-                    if (!backgroundApplied)
-                    {
-                        backgroundApplied = true;
-                        ApplyBackground(panel);
-                    }
+                    ApplyBackground(panel);
+
                     if (namesChip == null)
                     {
                         LayoutHorizontal(panel);
 
+                        List<Control> functionControls = new List<Control>();
+                        List<Control> trackerControls = new List<Control>();
+
+                        tabFunctions = AddChip(panel, original, "FUN\u00c7\u00d5ES",
+                            new Rectangle(24, 196, 220, 34), true, "Teal",
+                            delegate(bool on) { });
+
+                        tabTracker = AddChip(panel, original, "RASTREADOR",
+                            new Rectangle(260, 196, 220, 34), false, "Amber",
+                            delegate(bool on) { });
+
                         namesChip = AddChip(panel, original, "Nomes no jogo",
-                            new Rectangle(24, 284, 220, 34), true, "Teal",
+                            new Rectangle(24, 332, 220, 34), true, "Teal",
                             delegate(bool on) { overlay.NamesEnabled = on; });
 
                         lightChip = AddChip(panel, original, "Luz / ver atr\u00e1s",
-                            new Rectangle(260, 284, 220, 34), true, "Accent",
+                            new Rectangle(260, 332, 220, 34), true, "Accent",
                             delegate(bool on) { overlay.LightEnabled = on; });
 
-                        AddMapButton(panel, original, delegate
+                        functionControls.Add(FindToggle(panel, "S\u00f3 impostores"));
+                        functionControls.Add(FindToggle(panel, "Mostrar mortos"));
+                        functionControls.Add(FindToggle(panel, "Mostrar desconectados"));
+                        functionControls.Add(FindToggle(panel, "Sempre no topo"));
+                        functionControls.Add((Control)namesChip);
+                        functionControls.Add((Control)lightChip);
+
+                        Label functionsHint = MakeLabel(
+                            "LUZ: caixas e setas por cima do jogo (nao muda o FOV real).\r\n" +
+                            "Aperte INS para esconder o painel e ver o overlay.",
+                            24, 380, 456);
+                        functionsHint.Height = 34;
+                        panel.Controls.Add(functionsHint);
+                        functionsHint.BringToFront();
+                        functionControls.Add(functionsHint);
+
+                        trackList.Bounds = new Rectangle(24, 244, 456, 220);
+                        panel.Controls.Add(trackList);
+                        trackList.BringToFront();
+                        trackerControls.Add(trackList);
+
+                        Button all = MakeSmallButton("Todos", new Rectangle(24, 472, 120, 28));
+                        all.Click += delegate { trackList.SelectAll(); };
+                        panel.Controls.Add(all);
+                        all.BringToFront();
+                        trackerControls.Add(all);
+
+                        Button none = MakeSmallButton("Ningu\u00e9m", new Rectangle(152, 472, 120, 28));
+                        none.Click += delegate { trackList.SelectNone(); };
+                        panel.Controls.Add(none);
+                        none.BringToFront();
+                        trackerControls.Add(none);
+
+                        Label trackerHint = MakeLabel(
+                            "Marque quem rastrear. O overlay destaca os escolhidos em amarelo.",
+                            24, 508, 456);
+                        panel.Controls.Add(trackerHint);
+                        trackerHint.BringToFront();
+                        trackerControls.Add(trackerHint);
+
+                        SetTab(panel, true, tabFunctions, tabTracker,
+                            functionControls, trackerControls);
+
+                        ((Control)tabFunctions).MouseUp += delegate
                         {
-                            ToggleRadar(panel, radar);
-                        });
+                            SetTab(panel, true, tabFunctions, tabTracker,
+                                functionControls, trackerControls);
+                        };
+                        ((Control)tabTracker).MouseUp += delegate
+                        {
+                            SetTab(panel, false, tabFunctions, tabTracker,
+                                functionControls, trackerControls);
+                        };
                     }
                     if (!started)
                     {
@@ -81,7 +141,7 @@ namespace Punkim
                 {
                     try
                     {
-                        UpdateOverlay(panel, overlay, reader, namesChip, lightChip, radar);
+                        UpdateOverlay(panel, overlay, reader, namesChip, lightChip, trackList);
                     }
                     catch (Exception ex)
                     {
@@ -97,7 +157,6 @@ namespace Punkim
                     reader.Stop();
                     reader.Dispose();
                     overlay.Close();
-                    radar.Close();
                 };
 
                 Application.Run(panel);
@@ -208,15 +267,15 @@ namespace Punkim
 
             Control list = FindByTypeName(panel, "PlayerList");
             if (list != null)
-                list.Bounds = new Rectangle(520, 100, 436, 420);
+                list.Bounds = new Rectangle(520, 100, 436, 470);
 
-            PositionToggle(panel, "S\u00f3 impostores", new Rectangle(24, 196, 220, 34));
-            PositionToggle(panel, "Mostrar mortos", new Rectangle(260, 196, 220, 34));
-            PositionToggle(panel, "Mostrar desconectados", new Rectangle(24, 240, 220, 34));
-            PositionToggle(panel, "Sempre no topo", new Rectangle(260, 240, 220, 34));
+            PositionToggle(panel, "S\u00f3 impostores", new Rectangle(24, 244, 220, 34));
+            PositionToggle(panel, "Mostrar mortos", new Rectangle(260, 244, 220, 34));
+            PositionToggle(panel, "Mostrar desconectados", new Rectangle(24, 288, 220, 34));
+            PositionToggle(panel, "Sempre no topo", new Rectangle(260, 288, 220, 34));
 
-            PositionButton(panel, "Minimizar", new Rectangle(180, 330, 140, 32));
-            PositionButton(panel, "Sair", new Rectangle(336, 330, 144, 32));
+            PositionButton(panel, "Minimizar", new Rectangle(24, 540, 220, 32));
+            PositionButton(panel, "Sair", new Rectangle(260, 540, 220, 32));
 
             int icon = 0;
             foreach (Control control in panel.Controls)
@@ -230,39 +289,38 @@ namespace Punkim
             }
         }
 
-        private static void AddMapButton(Form panel, Assembly original, EventHandler click)
+        private static void SetTab(Form panel, bool functions,
+            object tabFunctions, object tabTracker,
+            List<Control> functionControls, List<Control> trackerControls)
         {
-            Type pillType = original.GetType("Punkim.PillButton", true);
-            object pill = Activator.CreateInstance(pillType, new object[] { "Mapa" });
-            Control button = (Control)pill;
-            button.Bounds = new Rectangle(24, 330, 140, 32);
-            button.Click += click;
-            panel.Controls.Add(button);
-            button.BringToFront();
+            SetChipChecked(tabFunctions, functions);
+            SetChipChecked(tabTracker, !functions);
+
+            for (int i = 0; i < functionControls.Count; i++)
+            {
+                Control control = functionControls[i];
+                if (control != null)
+                    control.Visible = functions;
+            }
+            for (int i = 0; i < trackerControls.Count; i++)
+            {
+                Control control = trackerControls[i];
+                if (control != null)
+                    control.Visible = !functions;
+            }
+            panel.Invalidate();
         }
 
-        private static void ToggleRadar(Form panel, RadarForm radar)
+        private static void SetChipChecked(object chip, bool value)
         {
-            if (radar.Visible)
-            {
-                radar.Hide();
+            if (chip == null)
                 return;
-            }
-
-            Point origin = panel.PointToScreen(Point.Empty);
-            int x = origin.X - radar.Width - 12;
-            if (x < 0)
-                x = origin.X + panel.Width + 12;
-            if (x + radar.Width > Screen.PrimaryScreen.WorkingArea.Right)
-                x = Screen.PrimaryScreen.WorkingArea.Right - radar.Width - 12;
-            if (x < 0)
-                x = 0;
-            int y = Math.Max(0, origin.Y);
-            if (y + radar.Height > Screen.PrimaryScreen.WorkingArea.Bottom)
-                y = Screen.PrimaryScreen.WorkingArea.Bottom - radar.Height;
-            radar.Location = new Point(x, y);
-            radar.Show();
-            radar.BringToFront();
+            FieldInfo field = chip.GetType().GetField("_checked", AnyInstance);
+            if (field != null)
+                field.SetValue(chip, value);
+            Control control = chip as Control;
+            if (control != null)
+                control.Invalidate();
         }
 
         private static object AddChip(Form panel, Assembly original, string text,
@@ -296,17 +354,23 @@ namespace Punkim
             return chip;
         }
 
-        private static void PositionToggle(Form panel, string prefix, Rectangle bounds)
+        private static Control FindToggle(Form panel, string prefix)
         {
             foreach (Control control in panel.Controls)
             {
                 if (control.GetType().Name != "ToggleChip" || control.Text == null)
                     continue;
-                if (!control.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                control.Bounds = bounds;
-                return;
+                if (control.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return control;
             }
+            return null;
+        }
+
+        private static void PositionToggle(Form panel, string prefix, Rectangle bounds)
+        {
+            Control control = FindToggle(panel, prefix);
+            if (control != null)
+                control.Bounds = bounds;
         }
 
         private static void PositionButton(Form panel, string text, Rectangle bounds)
@@ -322,21 +386,50 @@ namespace Punkim
             }
         }
 
+        private static Label MakeLabel(string text, int x, int y, int width)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.AutoSize = false;
+            label.Bounds = new Rectangle(x, y, width, 16);
+            label.BackColor = Color.Transparent;
+            label.ForeColor = Color.FromArgb(166, 172, 184);
+            label.Font = new Font("Segoe UI", 7.5f, FontStyle.Regular);
+            return label;
+        }
+
+        private static Button MakeSmallButton(string text, Rectangle bounds)
+        {
+            Button button = new Button();
+            button.Text = text;
+            button.Bounds = bounds;
+            button.FlatStyle = FlatStyle.Flat;
+            button.FlatAppearance.BorderColor = Color.FromArgb(56, 60, 74);
+            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(30, 35, 48);
+            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(40, 46, 62);
+            button.BackColor = Color.FromArgb(18, 21, 30);
+            button.ForeColor = Color.FromArgb(238, 240, 245);
+            button.Font = new Font("Segoe UI", 8f, FontStyle.Regular);
+            button.Cursor = Cursors.Hand;
+            return button;
+        }
+
         private static void UpdateOverlay(Form panel, OverlayForm overlay,
-            GameReader reader, object namesChip, object lightChip, RadarForm radar)
+            GameReader reader, object namesChip, object lightChip, TrackList trackList)
         {
             Snapshot snapshot = reader.Latest;
             if (snapshot != null)
             {
                 overlay.Snapshot = snapshot;
-                if (radar.Visible)
-                    radar.UpdateSnapshot(snapshot);
+                trackList.SetPlayers(snapshot.Players);
             }
 
             overlay.GameProcessId = reader.ProcessId;
             overlay.ShowDead = ToggleChecked(panel, "Mostrar mortos", false);
             overlay.ShowDisconnected = ToggleChecked(panel, "Mostrar desconectados", true);
             overlay.OnlyImpostors = ToggleChecked(panel, "S\u00f3 impostores", false);
+            overlay.TrackAll = trackList.TrackAll;
+            overlay.TrackedIds = trackList.Tracked;
 
             bool names = namesChip == null || IsChipChecked(namesChip);
             bool light = lightChip == null || IsChipChecked(lightChip);
@@ -361,19 +454,11 @@ namespace Punkim
 
         private static bool ToggleChecked(Form panel, string prefix, bool fallback)
         {
-            foreach (Control control in panel.Controls)
-            {
-                if (control.GetType().Name != "ToggleChip")
-                    continue;
-                if (control.Text == null ||
-                    !control.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                FieldInfo field = control.GetType().GetField("_checked", AnyInstance);
-                if (field != null)
-                    return (bool)field.GetValue(control);
-            }
-            return fallback;
+            Control control = FindToggle(panel, prefix);
+            if (control == null)
+                return fallback;
+            FieldInfo field = control.GetType().GetField("_checked", AnyInstance);
+            return field != null && (bool)field.GetValue(control);
         }
 
         private static Control FindByTypeName(Control root, string typeName)

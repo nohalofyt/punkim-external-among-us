@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -24,6 +25,8 @@ namespace Punkim
         public bool ShowDead;
         public bool ShowDisconnected = true;
         public bool OnlyImpostors;
+        public bool TrackAll = true;
+        public HashSet<int> TrackedIds;
 
         public OverlayForm()
         {
@@ -156,6 +159,8 @@ namespace Punkim
 
             float pixelsPerUnit = height / (2f * GameOffsets.DefaultOrthoSize);
             float nameOffset = height * 0.128f;
+            float halfWidth = height * 0.0324f;
+            float boxHeight = height * 0.111f;
             float localX = snap.LocalX;
             float localY = snap.LocalY;
 
@@ -186,21 +191,38 @@ namespace Punkim
                 else
                     color = Color.FromArgb(240, 246, 255);
 
+                bool tracked = TrackAll || (TrackedIds != null && TrackedIds.Contains(row.Id));
+                bool highlight = tracked && !TrackAll;
+                Color markerColor = highlight ? Color.FromArgb(245, 190, 92) : color;
+
                 bool onScreen = x >= 0f && x <= width && y >= 0f && y <= height;
                 if (!onScreen)
                 {
-                    if (LightEnabled)
-                        DrawOffscreen(g, NamesEnabled ? label : null, color, x, y, width, height);
+                    if (LightEnabled || highlight)
+                        DrawOffscreen(g, NamesEnabled || highlight ? label : null,
+                            markerColor, x, y, width, height);
                     continue;
                 }
 
                 if (LightEnabled)
                 {
-                    using (SolidBrush marker = new SolidBrush(Color.FromArgb(210, color)))
-                        g.FillEllipse(marker, x - 3f, y - 3f, 6f, 6f);
+                    float boxTop = y - boxHeight;
+                    using (Pen shadow = new Pen(Color.FromArgb(170, 0, 0, 0), 3.4f))
+                        g.DrawRectangle(shadow, x - halfWidth + 1f, boxTop + 1f,
+                            halfWidth * 2f, boxHeight);
+                    using (Pen box = new Pen(Color.FromArgb(235, markerColor), 2.2f))
+                        g.DrawRectangle(box, x - halfWidth, boxTop, halfWidth * 2f, boxHeight);
+                    using (SolidBrush marker = new SolidBrush(Color.FromArgb(230, markerColor)))
+                        g.FillEllipse(marker, x - 4f, y - 4f, 8f, 8f);
                 }
 
-                if (!NamesEnabled)
+                if (highlight)
+                {
+                    using (Pen ring = new Pen(Color.FromArgb(245, 190, 92), 1.6f))
+                        g.DrawEllipse(ring, x - 9f, y - 9f, 18f, 18f);
+                }
+
+                if (!NamesEnabled && !highlight)
                     continue;
 
                 Size textSize = TextRenderer.MeasureText(label, _nameFont);
@@ -210,8 +232,10 @@ namespace Punkim
                 left = Math.Max(2, Math.Min((int)width - textSize.Width - 2, left));
                 top = Math.Max(2, Math.Min((int)height - textSize.Height - 2, top));
                 using (SolidBrush back = new SolidBrush(Color.Black))
-                    g.FillRectangle(back, left - padX, top - 2, textSize.Width + padX * 2, textSize.Height + 4);
-                TextRenderer.DrawText(g, label, _nameFont, new Point(left, top), color);
+                    g.FillRectangle(back, left - padX, top - 2,
+                        textSize.Width + padX * 2, textSize.Height + 4);
+                TextRenderer.DrawText(g, label, _nameFont, new Point(left, top),
+                    highlight ? Color.FromArgb(245, 190, 92) : color);
             }
         }
 
