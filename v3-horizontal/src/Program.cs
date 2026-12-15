@@ -14,6 +14,9 @@ namespace Punkim
         private const BindingFlags AnyInstance =
             BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 
+        private static Image _panelPhoto;
+        private static Bitmap _panelBackground;
+
         [STAThread]
         private static void Main()
         {
@@ -39,6 +42,13 @@ namespace Punkim
                 panel.Opacity = 0.0;
                 ApplyBackground(panel);
                 LayoutHorizontal(panel);
+
+                FooterStrip footer = new FooterStrip(_panelBackground,
+                    panel.ClientSize.Height - 36);
+                footer.Bounds = new Rectangle(0, panel.ClientSize.Height - 36,
+                    panel.ClientSize.Width, 36);
+                panel.Controls.Add(footer);
+                footer.BringToFront();
 
                 OverlayForm overlay = new OverlayForm();
                 GameReader reader = new GameReader();
@@ -203,6 +213,43 @@ namespace Punkim
                     }
                 }
             }
+
+            Process[] all;
+            try
+            {
+                all = Process.GetProcesses();
+            }
+            catch
+            {
+                return;
+            }
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                Process process = all[i];
+                try
+                {
+                    if (process.Id == currentId || handled.Contains(process.Id))
+                        continue;
+
+                    string title = process.MainWindowTitle;
+                    if (string.IsNullOrEmpty(title) ||
+                        title.IndexOf("punkim", StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+
+                    handled.Add(process.Id);
+                    process.CloseMainWindow();
+                    if (!process.WaitForExit(800))
+                        process.Kill();
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
         }
 
         private static Assembly LoadOriginalAssembly()
@@ -237,7 +284,12 @@ namespace Punkim
                         backgroundTimer.Stop();
                 }
 
-                Image photo = LoadPanelPhoto();
+                Image photo = _panelPhoto;
+                if (photo == null)
+                {
+                    photo = LoadPanelPhoto();
+                    _panelPhoto = photo;
+                }
                 if (photo == null)
                     return;
 
@@ -245,10 +297,12 @@ namespace Punkim
                 if (sourceField != null)
                     sourceField.SetValue(panel, photo);
 
-                Bitmap background = ComposeBackground(photo, panel.ClientSize);
+                if (_panelBackground == null || _panelBackground.Size != panel.ClientSize)
+                    _panelBackground = ComposeBackground(photo, panel.ClientSize);
+
                 FieldInfo backgroundField = panel.GetType().GetField("_background", AnyInstance);
                 if (backgroundField != null)
-                    backgroundField.SetValue(panel, background);
+                    backgroundField.SetValue(panel, _panelBackground);
             }
             catch (Exception ex)
             {
@@ -290,6 +344,25 @@ namespace Punkim
                     g.FillRectangle(shade, rect);
             }
             return bitmap;
+        }
+
+        private static void EnforceBackground(Form panel)
+        {
+            if (_panelBackground == null)
+                return;
+
+            FieldInfo backgroundField = panel.GetType().GetField("_background", AnyInstance);
+            if (backgroundField != null &&
+                !object.ReferenceEquals(backgroundField.GetValue(panel), _panelBackground))
+            {
+                backgroundField.SetValue(panel, _panelBackground);
+                panel.Invalidate();
+            }
+
+            FieldInfo sourceField = panel.GetType().GetField("_sourceImage", AnyInstance);
+            if (sourceField != null && _panelPhoto != null &&
+                !object.ReferenceEquals(sourceField.GetValue(panel), _panelPhoto))
+                sourceField.SetValue(panel, _panelPhoto);
         }
 
         private static void LayoutHorizontal(Form panel)
@@ -439,6 +512,7 @@ namespace Punkim
             GameReader reader, object namesChip, TrackList trackList)
         {
             LayoutHorizontal(panel);
+            EnforceBackground(panel);
 
             Snapshot snapshot = reader.Latest;
             if (snapshot != null)
