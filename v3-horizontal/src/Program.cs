@@ -35,98 +35,81 @@ namespace Punkim
                 Form panel = (Form)Activator.CreateInstance(panelType);
                 panel.ClientSize = new Size(980, 620);
                 ApplyBackground(panel);
+                LayoutHorizontal(panel);
 
                 OverlayForm overlay = new OverlayForm();
                 GameReader reader = new GameReader();
                 TrackList trackList = new TrackList();
 
-                object namesChip = null;
-                object lightChip = null;
-                object tabFunctions = null;
-                object tabTracker = null;
-                bool started = false;
+                List<Control> functionControls = new List<Control>();
+                List<Control> trackerControls = new List<Control>();
 
+                object tabFunctions = AddChip(panel, original, "FUN\u00c7\u00d5ES",
+                    new Rectangle(24, 196, 220, 34), true, "Teal",
+                    delegate(bool on) { });
+
+                object tabTracker = AddChip(panel, original, "RASTREADOR",
+                    new Rectangle(260, 196, 220, 34), false, "Amber",
+                    delegate(bool on) { });
+
+                object namesChip = AddChip(panel, original, "Nomes no jogo",
+                    new Rectangle(24, 332, 456, 34), true, "Teal",
+                    delegate(bool on) { overlay.NamesEnabled = on; });
+
+                functionControls.Add(FindToggle(panel, "S\u00f3 impostores"));
+                functionControls.Add(FindToggle(panel, "Mostrar mortos"));
+                functionControls.Add(FindToggle(panel, "Mostrar desconectados"));
+                functionControls.Add(FindToggle(panel, "Sempre no topo"));
+                functionControls.Add((Control)namesChip);
+
+                trackList.Bounds = new Rectangle(24, 244, 456, 250);
+                panel.Controls.Add(trackList);
+                trackList.BringToFront();
+                trackerControls.Add(trackList);
+
+                Button all = MakeSmallButton("Todos", new Rectangle(24, 502, 120, 28));
+                all.Click += delegate { trackList.SelectAll(); };
+                panel.Controls.Add(all);
+                all.BringToFront();
+                trackerControls.Add(all);
+
+                Button none = MakeSmallButton("Ningu\u00e9m", new Rectangle(152, 502, 120, 28));
+                none.Click += delegate { trackList.SelectNone(); };
+                panel.Controls.Add(none);
+                none.BringToFront();
+                trackerControls.Add(none);
+
+                SetTab(panel, true, tabFunctions, tabTracker,
+                    functionControls, trackerControls);
+
+                ((Control)tabFunctions).MouseUp += delegate
+                {
+                    SetTab(panel, true, tabFunctions, tabTracker,
+                        functionControls, trackerControls);
+                };
+                ((Control)tabTracker).MouseUp += delegate
+                {
+                    SetTab(panel, false, tabFunctions, tabTracker,
+                        functionControls, trackerControls);
+                };
+
+                panel.Load += delegate
+                {
+                    LayoutHorizontal(panel);
+                    ApplyBackground(panel);
+                    panel.Invalidate(true);
+                };
+
+                panel.Resize += delegate
+                {
+                    LayoutHorizontal(panel);
+                };
+
+                bool started = false;
                 panel.Shown += delegate
                 {
-                    ApplyBackground(panel);
-
-                    if (namesChip == null)
-                    {
-                        LayoutHorizontal(panel);
-
-                        List<Control> functionControls = new List<Control>();
-                        List<Control> trackerControls = new List<Control>();
-
-                        tabFunctions = AddChip(panel, original, "FUN\u00c7\u00d5ES",
-                            new Rectangle(24, 196, 220, 34), true, "Teal",
-                            delegate(bool on) { });
-
-                        tabTracker = AddChip(panel, original, "RASTREADOR",
-                            new Rectangle(260, 196, 220, 34), false, "Amber",
-                            delegate(bool on) { });
-
-                        namesChip = AddChip(panel, original, "Nomes no jogo",
-                            new Rectangle(24, 332, 220, 34), true, "Teal",
-                            delegate(bool on) { overlay.NamesEnabled = on; });
-
-                        lightChip = AddChip(panel, original, "Luz / ver atr\u00e1s",
-                            new Rectangle(260, 332, 220, 34), true, "Accent",
-                            delegate(bool on) { overlay.LightEnabled = on; });
-
-                        functionControls.Add(FindToggle(panel, "S\u00f3 impostores"));
-                        functionControls.Add(FindToggle(panel, "Mostrar mortos"));
-                        functionControls.Add(FindToggle(panel, "Mostrar desconectados"));
-                        functionControls.Add(FindToggle(panel, "Sempre no topo"));
-                        functionControls.Add((Control)namesChip);
-                        functionControls.Add((Control)lightChip);
-
-                        Label functionsHint = MakeLabel(
-                            "LUZ: caixas e setas por cima do jogo (nao muda o FOV real).\r\n" +
-                            "Aperte INS para esconder o painel e ver o overlay.",
-                            24, 380, 456);
-                        functionsHint.Height = 34;
-                        panel.Controls.Add(functionsHint);
-                        functionsHint.BringToFront();
-                        functionControls.Add(functionsHint);
-
-                        trackList.Bounds = new Rectangle(24, 244, 456, 220);
-                        panel.Controls.Add(trackList);
-                        trackList.BringToFront();
-                        trackerControls.Add(trackList);
-
-                        Button all = MakeSmallButton("Todos", new Rectangle(24, 472, 120, 28));
-                        all.Click += delegate { trackList.SelectAll(); };
-                        panel.Controls.Add(all);
-                        all.BringToFront();
-                        trackerControls.Add(all);
-
-                        Button none = MakeSmallButton("Ningu\u00e9m", new Rectangle(152, 472, 120, 28));
-                        none.Click += delegate { trackList.SelectNone(); };
-                        panel.Controls.Add(none);
-                        none.BringToFront();
-                        trackerControls.Add(none);
-
-                        Label trackerHint = MakeLabel(
-                            "Marque quem rastrear. O overlay destaca os escolhidos em amarelo.",
-                            24, 508, 456);
-                        panel.Controls.Add(trackerHint);
-                        trackerHint.BringToFront();
-                        trackerControls.Add(trackerHint);
-
-                        SetTab(panel, true, tabFunctions, tabTracker,
-                            functionControls, trackerControls);
-
-                        ((Control)tabFunctions).MouseUp += delegate
-                        {
-                            SetTab(panel, true, tabFunctions, tabTracker,
-                                functionControls, trackerControls);
-                        };
-                        ((Control)tabTracker).MouseUp += delegate
-                        {
-                            SetTab(panel, false, tabFunctions, tabTracker,
-                                functionControls, trackerControls);
-                        };
-                    }
+                    LayoutHorizontal(panel);
+                    panel.Refresh();
                     if (!started)
                     {
                         started = true;
@@ -141,7 +124,7 @@ namespace Punkim
                 {
                     try
                     {
-                        UpdateOverlay(panel, overlay, reader, namesChip, lightChip, trackList);
+                        UpdateOverlay(panel, overlay, reader, namesChip, trackList);
                     }
                     catch (Exception ex)
                     {
@@ -214,8 +197,6 @@ namespace Punkim
                 FieldInfo backgroundField = panel.GetType().GetField("_background", AnyInstance);
                 if (backgroundField != null)
                     backgroundField.SetValue(panel, background);
-
-                panel.Invalidate();
             }
             catch (Exception ex)
             {
@@ -274,8 +255,8 @@ namespace Punkim
             PositionToggle(panel, "Mostrar desconectados", new Rectangle(24, 288, 220, 34));
             PositionToggle(panel, "Sempre no topo", new Rectangle(260, 288, 220, 34));
 
-            PositionButton(panel, "Minimizar", new Rectangle(24, 540, 220, 32));
-            PositionButton(panel, "Sair", new Rectangle(260, 540, 220, 32));
+            PositionButton(panel, "Minimizar", new Rectangle(24, 548, 220, 32));
+            PositionButton(panel, "Sair", new Rectangle(260, 548, 220, 32));
 
             int icon = 0;
             foreach (Control control in panel.Controls)
@@ -308,7 +289,7 @@ namespace Punkim
                 if (control != null)
                     control.Visible = !functions;
             }
-            panel.Invalidate();
+            panel.Invalidate(true);
         }
 
         private static void SetChipChecked(object chip, bool value)
@@ -386,18 +367,6 @@ namespace Punkim
             }
         }
 
-        private static Label MakeLabel(string text, int x, int y, int width)
-        {
-            Label label = new Label();
-            label.Text = text;
-            label.AutoSize = false;
-            label.Bounds = new Rectangle(x, y, width, 16);
-            label.BackColor = Color.Transparent;
-            label.ForeColor = Color.FromArgb(166, 172, 184);
-            label.Font = new Font("Segoe UI", 7.5f, FontStyle.Regular);
-            return label;
-        }
-
         private static Button MakeSmallButton(string text, Rectangle bounds)
         {
             Button button = new Button();
@@ -415,7 +384,7 @@ namespace Punkim
         }
 
         private static void UpdateOverlay(Form panel, OverlayForm overlay,
-            GameReader reader, object namesChip, object lightChip, TrackList trackList)
+            GameReader reader, object namesChip, TrackList trackList)
         {
             Snapshot snapshot = reader.Latest;
             if (snapshot != null)
@@ -432,11 +401,10 @@ namespace Punkim
             overlay.TrackedIds = trackList.Tracked;
 
             bool names = namesChip == null || IsChipChecked(namesChip);
-            bool light = lightChip == null || IsChipChecked(lightChip);
             overlay.NamesEnabled = names;
-            overlay.LightEnabled = light;
-            overlay.EspEnabled = names || light;
-            overlay.Active = (names || light) &&
+            overlay.LightEnabled = false;
+            overlay.EspEnabled = names || !trackList.TrackAll;
+            overlay.Active = overlay.EspEnabled &&
                             reader.ProcessId != 0 &&
                             snapshot != null &&
                             snapshot.EspReady &&
